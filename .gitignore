@@ -1,0 +1,5 @@
+data/state/
+data/proposals/
+.env
+__pycache__/
+.venv/

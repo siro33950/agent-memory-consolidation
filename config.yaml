@@ -1,0 +1,24 @@
+vault:
+  root: /Users/siro33950/Documents/main
+  daily_dir: 02_Daily
+  slipbox_dir: 08_Slipbox
+
+flush:
+  min_turns: 3
+  max_turns: 30
+  max_context_chars: 15000
+  dedup_interval_sec: 60
+
+consolidate:
+  max_turns: 30
+  max_budget_usd: 1.0
+
+structure:
+  max_turns: 20
+
+generate:
+  max_turns: 30
+
+session_start:
+  recent_days: 7
+  max_context_chars: 20000
