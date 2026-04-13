@@ -106,19 +106,15 @@ async def main() -> None:
 
     result_text = ""
     async for message in query(prompt=context, options=options):
-        msg = getattr(message, "message", None)
-        if msg is None:
-            continue
-        content = getattr(msg, "content", None)
+        if hasattr(message, "result") and message.result:
+            result_text = message.result
+            break
+        content = getattr(message, "content", None)
         if content is None:
             continue
-        if isinstance(content, str):
-            result_text += content
-        elif isinstance(content, list):
+        if isinstance(content, list):
             for block in content:
-                if isinstance(block, dict) and block.get("type") == "text":
-                    result_text += block.get("text", "")
-                elif hasattr(block, "type") and block.type == "text":
+                if hasattr(block, "text"):
                     result_text += block.text
 
     if not result_text.strip():
