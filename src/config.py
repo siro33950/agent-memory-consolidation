@@ -23,8 +23,16 @@ def daily_dir() -> Path:
     return vault_root() / load_config()["vault"]["daily_dir"]
 
 
-def slipbox_dir() -> Path:
-    return vault_root() / load_config()["vault"]["slipbox_dir"]
+def literature_dir() -> Path:
+    return vault_root() / load_config()["vault"]["literature_dir"]
+
+
+def permanent_dir() -> Path:
+    return vault_root() / load_config()["vault"]["permanent_dir"]
+
+
+def structure_dir() -> Path:
+    return vault_root() / load_config()["vault"]["structure_dir"]
 
 
 def state_dir() -> Path:

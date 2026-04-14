@@ -1,47 +1,40 @@
 #!/usr/bin/env python3
-"""ハーネス改善提案を対話的に確認して適用する。
+"""ハーネス改善提案の表示と状態管理。
+
+適用はClaude自身がEditツールで行い、このスクリプトは提案の表示と状態記録のみを担当する。
 
 Usage:
-    uv run python scripts/apply.py data/proposals/2026-04/
+    python3 scripts/apply.py <proposals_dir> --count          未処理の提案数を表示
+    python3 scripts/apply.py <proposals_dir> --show-next      次の未処理提案をJSON出力
+    python3 scripts/apply.py <proposals_dir> --done <n>       提案nを処理済みとして記録
+    python3 scripts/apply.py <proposals_dir> --skip <n>       提案nをスキップとして記録
 """
 
 import json
 import re
-import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
 
-CLAUDE_MD_PATH = Path.home() / ".claude" / "CLAUDE.md"
-SETTINGS_PATH = Path.home() / ".claude" / "settings.json"
-SKILLS_DIR = Path.home() / ".claude" / "skills"
-BACKUP_DIR = Path.home() / ".claude" / "backups"
 
-AUTO_SECTION_HEADER = "## 自動生成セクション（agent-memory-consolidation）"
+def _state_path(proposals_dir: Path) -> Path:
+    return proposals_dir / ".apply-state.json"
 
 
-def backup_current() -> Path:
-    """現行ハーネスのバックアップを作成する。"""
-    ts = datetime.now().strftime("%Y-%m-%d-%H%M%S")
-    backup_path = BACKUP_DIR / ts
-    backup_path.mkdir(parents=True, exist_ok=True)
+def _load_state(proposals_dir: Path) -> dict:
+    path = _state_path(proposals_dir)
+    if path.exists():
+        return json.loads(path.read_text())
+    return {}
 
-    if CLAUDE_MD_PATH.exists():
-        shutil.copy2(CLAUDE_MD_PATH, backup_path / "CLAUDE.md")
-    if SETTINGS_PATH.exists():
-        shutil.copy2(SETTINGS_PATH, backup_path / "settings.json")
-    if SKILLS_DIR.exists():
-        skills_backup = backup_path / "skills"
-        skills_backup.mkdir()
-        for sf in SKILLS_DIR.glob("*.md"):
-            shutil.copy2(sf, skills_backup / sf.name)
 
-    print(f"バックアップを作成しました: {backup_path}")
-    return backup_path
+def _save_state(proposals_dir: Path, state: dict) -> None:
+    _state_path(proposals_dir).write_text(
+        json.dumps(state, ensure_ascii=False, indent=2) + "\n"
+    )
 
 
 def parse_proposals(proposal_path: Path) -> list[dict]:
-    """提案ファイルをパースして個別の提案に分割する。"""
     text = proposal_path.read_text()
 
     proposals = []
@@ -59,119 +52,90 @@ def parse_proposals(proposal_path: Path) -> list[dict]:
         conf_match = re.search(r"\*\*confidence\*\*:\s*(.+)", section)
         proposal["confidence"] = conf_match.group(1).strip() if conf_match else "不明"
 
-        code_blocks = re.findall(r"```[\w]*\n(.*?)```", section, re.DOTALL)
-        proposal["code_blocks"] = code_blocks
+        scope_match = re.search(r"\*\*スコープ\*\*:\s*(.+)", section)
+        proposal["scope"] = scope_match.group(1).strip() if scope_match else "global"
 
         proposals.append(proposal)
 
     return proposals
 
 
-def apply_claude_md(content: str) -> None:
-    """CLAUDE.md の自動生成セクションに追記する。"""
-    if not CLAUDE_MD_PATH.exists():
-        CLAUDE_MD_PATH.write_text(f"\n{AUTO_SECTION_HEADER}\n\n{content}\n")
-        return
-
-    current = CLAUDE_MD_PATH.read_text()
-
-    if AUTO_SECTION_HEADER in current:
-        current = current.rstrip() + "\n\n" + content + "\n"
-    else:
-        current = current.rstrip() + f"\n\n{AUTO_SECTION_HEADER}\n\n{content}\n"
-
-    CLAUDE_MD_PATH.write_text(current)
-    print("  → CLAUDE.md を更新しました")
-
-
-def apply_skill(name: str, content: str) -> None:
-    """Skills ディレクトリにファイルを追加する。"""
-    SKILLS_DIR.mkdir(parents=True, exist_ok=True)
-    skill_file = SKILLS_DIR / name
-    skill_file.write_text(content)
-    print(f"  → {skill_file} を作成しました")
-
-
-def apply_hook(hook_event: str, hook_config: dict) -> None:
-    """settings.json に hook を追加する。"""
-    settings = json.loads(SETTINGS_PATH.read_text())
-    hooks = settings.setdefault("hooks", {})
-
-    if hook_event not in hooks:
-        hooks[hook_event] = []
-
-    hooks[hook_event].append(hook_config)
-    SETTINGS_PATH.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n")
-    print(f"  → settings.json に {hook_event} hook を追加しました")
+def get_pending_indices(proposals: list[dict], state: dict) -> list[int]:
+    return [i for i in range(len(proposals)) if str(i + 1) not in state]
 
 
 def main() -> None:
-    if len(sys.argv) < 2:
-        print("Usage: uv run python scripts/apply.py <proposals_dir>")
+    if len(sys.argv) < 3:
+        print(__doc__)
         sys.exit(1)
 
     proposals_dir = Path(sys.argv[1])
     proposal_file = proposals_dir / "proposal.md"
+    command = sys.argv[2]
 
     if not proposal_file.exists():
         print(f"提案ファイルが見つかりません: {proposal_file}")
         sys.exit(1)
 
     proposals = parse_proposals(proposal_file)
+    state = _load_state(proposals_dir)
 
-    if not proposals:
-        print("提案が見つかりませんでした。")
-        return
+    if command == "--count":
+        pending = get_pending_indices(proposals, state)
+        print(json.dumps({
+            "total": len(proposals),
+            "pending": len(pending),
+        }, ensure_ascii=False))
 
-    print(f"\n{len(proposals)} 件の提案があります。\n")
-
-    approved = []
-    for i, p in enumerate(proposals, 1):
-        print(f"--- 提案{i}: {p['title']} ---")
-        print(f"種別: {p['kind']}")
-        print(f"confidence: {p['confidence']}")
-        print()
-        print(p["raw"][:500])
-        if len(p["raw"]) > 500:
-            print("...")
-        print()
-
-        answer = input("適用しますか？ (y/n/q): ").strip().lower()
-        if answer == "q":
-            break
-        if answer == "y":
-            approved.append(p)
-        print()
-
-    if not approved:
-        print("適用する提案がありません。")
-        return
-
-    backup_current()
-
-    for p in approved:
-        print(f"\n適用中: {p['title']}")
-        kind = p["kind"].lower()
-
-        if "claude.md" in kind:
-            if p["code_blocks"]:
-                apply_claude_md(p["code_blocks"][0])
-            else:
-                print("  → 変更内容のコードブロックが見つかりません。スキップします。")
-        elif "skill" in kind:
-            if p["code_blocks"]:
-                name = re.sub(r"[^a-z0-9\-]", "", p["title"].lower().replace(" ", "-")) + ".md"
-                apply_skill(name, p["code_blocks"][0])
-            else:
-                print("  → Skill の内容が見つかりません。スキップします。")
-        elif "hook" in kind:
-            print("  → Hook の適用は手動で行ってください。変更内容:")
-            for cb in p["code_blocks"]:
-                print(cb)
+    elif command == "--show-next":
+        pending = get_pending_indices(proposals, state)
+        if not pending:
+            print(json.dumps({"done": True}, ensure_ascii=False))
         else:
-            print(f"  → 種別「{p['kind']}」の自動適用は未対応です。手動で適用してください。")
+            idx = pending[0]
+            p = proposals[idx]
+            print(json.dumps({
+                "number": idx + 1,
+                "total": len(proposals),
+                "pending": len(pending),
+                "title": p["title"],
+                "kind": p["kind"],
+                "scope": p["scope"],
+                "confidence": p["confidence"],
+                "raw": p["raw"],
+            }, ensure_ascii=False, indent=2))
 
-    print("\n適用完了。")
+    elif command == "--done":
+        if len(sys.argv) < 4:
+            print("提案番号を指定してください (1-indexed)")
+            sys.exit(1)
+        n = sys.argv[3]
+        idx = int(n) - 1
+        if idx < 0 or idx >= len(proposals):
+            print(f"提案番号が範囲外です: {n} (1-{len(proposals)})")
+            sys.exit(1)
+
+        state[n] = {"status": "done", "at": datetime.now().isoformat()}
+        _save_state(proposals_dir, state)
+        print(f"提案{n}を処理済みとして記録しました")
+
+    elif command == "--skip":
+        if len(sys.argv) < 4:
+            print("提案番号を指定してください (1-indexed)")
+            sys.exit(1)
+        n = sys.argv[3]
+        idx = int(n) - 1
+        if idx < 0 or idx >= len(proposals):
+            print(f"提案番号が範囲外です: {n} (1-{len(proposals)})")
+            sys.exit(1)
+
+        state[n] = {"status": "skipped", "at": datetime.now().isoformat()}
+        _save_state(proposals_dir, state)
+        print(f"提案{n}をスキップしました")
+
+    else:
+        print(f"不明なコマンド: {command}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

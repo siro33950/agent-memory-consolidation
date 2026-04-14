@@ -1,7 +1,9 @@
 vault:
   root: /Users/siro33950/Documents/main
   daily_dir: 02_Daily
-  slipbox_dir: 08_Slipbox
+  literature_dir: 03_Literature
+  permanent_dir: 04_Permanent
+  structure_dir: 05_Structure
 
 flush:
   min_turns: 3
@@ -11,14 +13,32 @@ flush:
 
 consolidate:
   max_turns: 30
-  max_budget_usd: 1.0
+  max_files_per_run: 30
 
 structure:
-  max_turns: 20
+  max_turns: 50
+  interval_days: 7
+
+distill:
+  max_turns: 30
+  interval_days: 7
+
+generate_norms:
+  max_turns: 30
+  validate_max_turns: 10
+  interval_days: 30
 
 generate:
   max_turns: 30
+  interval_days: 30
+  filter_max_turns: 2
 
 session_start:
   recent_days: 7
   max_context_chars: 20000
+  inject_tags:
+    - gap
+    - judgment
+    - friction
+    - satisfaction
+    - pattern

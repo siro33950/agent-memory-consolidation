@@ -6,19 +6,18 @@ Permanent Notes をテーマ別に整理するエントリーポイントです�
 
 ## 作業手順
 
-1. `08_Slipbox/` の全ノートを Glob/Read でスキャンしてください
-2. `type: structure` のノート（struct-*.md）と、それ以外の Permanent Notes を分類してください
+1. `04_Permanent/` の全ノートを Glob/Read でスキャンしてください
+2. 全ファイルが Permanent Notes です。テーマ別に分類してください
 3. Permanent Notes をテーマ別にグルーピングしてください
 4. 既存の Structure Notes があれば更新してください（新しいリンクを追加）
 5. 新しいテーマが必要なら新しい Structure Notes を作成してください
 
 ## Structure Note のフォーマット
 
-ファイル名: `struct-{kebab-case-theme}.md`
+ファイル名: `{kebab-case-theme}.md`
 
 ```markdown
 ---
-type: structure
 created: {YYYY-MM-DD}
 updated: {YYYY-MM-DD}
 ---
@@ -27,30 +26,17 @@ updated: {YYYY-MM-DD}
 
 このテーマに関連する知見の索引。
 
-## パターン
-- [[pattern-xxx]] — 説明
-
-## 教訓
-- [[lesson-xxx]] — 説明
-
-## 判断
-- [[decision-xxx]] — 説明
-
-## ワークフロー
-- [[workflow-xxx]] — 説明
-
-## 好み
-- [[preference-xxx]] — 説明
+## 知見
+- [[xxx]] — 説明
 
 ## 関連テーマ
-- [[struct-xxx]]
+- [[関連テーマ名]]
 ```
 
 ## ルール
 
-- type が pattern/preference/lesson/decision/workflow のノートのみを整理してください
-- type: literature のノートは Structure Notes に含めないでください
-- セクション（パターン/教訓/判断/ワークフロー/好み）はノートが存在するもののみ記載してください
+- `04_Permanent/` 内のノートのみを整理してください
+- ノートの内容に基づいて適切なセクション分けをしてください
 - 各ノートへのリンクの後に簡潔な説明を付けてください
 - 関連する Structure Notes 同士もリンクしてください
 - Permanent Notes が少なすぎる場合（3件未満）はグルーピングせず、「ノートが少なすぎるため Structure Notes の生成をスキップしました」と報告してください

@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.config import daily_dir, load_config, prompts_dir
+from src.config import daily_dir, prompts_dir, vault_root
 
 
 async def main() -> None:
@@ -34,46 +34,31 @@ async def main() -> None:
 
     from claude_agent_sdk import ClaudeAgentOptions, query
 
-    config = load_config()
+    now = datetime.now()
+    daily_file = daily_dir() / f"{now.strftime('%Y-%m-%d')}.md"
+    time_str = now.strftime("%H:%M")
+
+    prompt = (
+        f"## 書き込み先\n\n"
+        f"Daily Note の絶対パス: `{daily_file}`\n"
+        f"現在時刻: {time_str}\n\n"
+        f"## セッション記録\n\n{context}"
+    )
 
     options = ClaudeAgentOptions(
         system_prompt=flush_prompt,
-        allowed_tools=[],
-        max_turns=2,
+        allowed_tools=["Read", "Edit"],
+        permission_mode="acceptEdits",
+        cwd=str(vault_root()),
+        max_turns=5,
         env={"CLAUDECODE": ""},
     )
 
-    result_text = ""
-    async for message in query(prompt=context, options=options):
+    async for message in query(prompt=prompt, options=options):
         if hasattr(message, "result") and message.result:
-            result_text = message.result
             break
-        content = getattr(message, "content", None)
-        if content is None:
-            continue
-        if isinstance(content, list):
-            for block in content:
-                if hasattr(block, "text"):
-                    result_text += block.text
 
     tmp_path.unlink(missing_ok=True)
-
-    if not result_text.strip() or result_text.strip() == "SKIP":
-        return
-
-    now = datetime.now()
-    time_str = now.strftime("%H:%M")
-    result_text = result_text.replace("00:00", time_str)
-
-    daily_file = daily_dir() / f"{now.strftime('%Y-%m-%d')}.md"
-
-    if daily_file.exists():
-        existing = daily_file.read_text()
-        if not existing.endswith("\n"):
-            existing += "\n"
-        daily_file.write_text(existing + "\n" + result_text + "\n")
-    else:
-        daily_file.write_text(result_text + "\n")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 data/state/
 data/proposals/
+data/logs/
 .env
 __pycache__/
 .venv/

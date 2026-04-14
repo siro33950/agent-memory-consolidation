@@ -6,26 +6,42 @@ Usage:
 """
 
 import asyncio
+import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.config import load_config, prompts_dir, slipbox_dir, vault_root
+from src.config import load_config, permanent_dir, prompts_dir, structure_dir, state_dir, vault_root
+
+
+def get_state_file() -> Path:
+    return state_dir() / "structure-state.json"
+
+
+def load_state() -> dict:
+    sf = get_state_file()
+    if sf.exists():
+        try:
+            return json.loads(sf.read_text())
+        except (json.JSONDecodeError, OSError):
+            pass
+    return {}
+
+
+def save_state(state: dict) -> None:
+    get_state_file().write_text(json.dumps(state, indent=2))
 
 
 async def main() -> None:
-    sd = slipbox_dir()
-    if not sd.exists():
-        print("08_Slipbox/ が存在しません。")
+    pd = permanent_dir()
+    if not pd.exists():
+        print("04_Permanent/ が存在しません。")
         return
 
-    all_notes = sorted(sd.glob("*.md"))
-    permanent = [
-        f for f in all_notes
-        if not f.name.startswith("lit-") and not f.name.startswith("struct-")
-    ]
+    permanent = sorted(pd.glob("*.md"))
 
     if len(permanent) < 3:
         print(f"Permanent Notes が {len(permanent)} 件しかありません（最低3件必要）。スキップします。")
@@ -35,7 +51,9 @@ async def main() -> None:
     for f in permanent:
         print(f"  - {f.name}")
 
-    struct_notes = [f for f in all_notes if f.name.startswith("struct-")]
+    sd = structure_dir()
+    sd.mkdir(parents=True, exist_ok=True)
+    struct_notes = sorted(sd.glob("*.md"))
     print(f"既存 Structure Notes: {len(struct_notes)} 件")
 
     os.environ["CLAUDE_INVOKED_BY"] = "agent-memory-consolidation"
@@ -43,7 +61,11 @@ async def main() -> None:
     structure_prompt = (prompts_dir() / "structure.md").read_text()
     config = load_config()
 
-    context_parts = ["## 対象の Permanent Notes\n"]
+    context_parts = [
+        f"## 作業ディレクトリ\n\nStructure Notes の出力先: `{sd}`\nPermanent Notes の場所: `{pd}`\n"
+        "全てのファイル操作（Read/Write/Edit/Glob）はこれらのパスに対して行ってください。\n",
+        "## 対象の Permanent Notes\n",
+    ]
     for f in permanent:
         context_parts.append(f"### {f.stem}")
         context_parts.append(f.read_text())
@@ -81,7 +103,11 @@ async def main() -> None:
                 if hasattr(block, "text"):
                     print(block.text)
 
-    print("\n完了。")
+    state = load_state()
+    state["last_run"] = datetime.now().isoformat()
+    save_state(state)
+
+    print("\n完了。状態を更新しました。")
 
 
 if __name__ == "__main__":

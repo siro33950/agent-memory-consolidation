@@ -25,9 +25,9 @@ Claude Code を日常的に使う中で、セッションごとに得た経験�
 | 分類 | 保存先 | 生成タイミング | 生成方法 | 説明 |
 |------|--------|--------------|----------|------|
 | Fleeting Notes | `02_Daily/YYYY-MM-DD.md` | セッションごと | 自動（hook） | セッションからの気づきを捕捉 |
-| Literature Notes | `08_Slipbox/lit-*.md` | 随時 | 手動 | 外部ソース（書籍、記事、ドキュメント等）から学んだことを自分の言葉で記録 |
-| Permanent Notes | `08_Slipbox/` | 日次 | 自動（consolidate） | Fleeting/Literature Notes から蒸留したアトミックな知見 |
-| Structure Notes | `08_Slipbox/struct-*.md` | 週次 | 自動 | Permanent Notes をテーマ別に整理するエントリーポイント |
+| Literature Notes | `03_Literature/` | 随時 | 手動 | 外部ソース（書籍、記事、ドキュメント等）から学んだことを自分の言葉で記録 |
+| Permanent Notes | `04_Permanent/` | 日次 | 自動（consolidate） | Fleeting/Literature Notes から蒸留したアトミックな知見 |
+| Structure Notes | `05_Structure/` | 週次 | 自動 | Permanent Notes をテーマ別に整理するエントリーポイント |
 
 ```
 セッション → Fleeting Notes（自動・セッションごと）
@@ -49,31 +49,31 @@ Claude Code を日常的に使う中で、セッションごとに得た経験�
 - やったこと → 簡潔に（1行程度）
 - 気づき → 詳しく（これがメイン）
 
-**特に捕捉すべき気づき:**
-- **ユーザーとの摩擦**: 指示の解釈違い、期待とのずれ、やり直しが発生した箇所
-- **改善の種**: 「これは自動化できそう」「毎回同じことをしている」
-- **失敗と原因**: 何がうまくいかなかったか、なぜか
-- **判断の根拠**: なぜその技術/設計/アプローチを選んだか
-- **暗黙の好み**: 明示されていないがユーザーが好む/嫌うパターン
+**特に捕捉すべき気づき（Argyris の Double-Loop Learning に基づく観察軸）:**
+- **行動と結果のずれ**: やったが期待した結果にならなかった箇所
+- **判断とその理由**: なぜその技術/設計/アプローチを選んだか
+- **摩擦**: 指示の解釈違い、期待とのずれ、不満が発生した箇所
+- **満足**: うまくいったこと、ユーザーが肯定的に反応した箇所
+- **繰り返しパターン**: 「毎回同じことをしている」「また同じ問題が起きた」
 
 ```markdown
 - HH:MM 作業の簡潔なサマリー（1行）
-	- project: #プロジェクト名
-	- branch: #ブランチ名
+	- path: /Users/siro33950/workspace/agent-memory-consolidation
+	- repo: git@github.com:owner/agent-memory-consolidation.git
 	- notices:
+		- #gap Agent SDKのquery()はallowed_tools=[]でもツール呼び出しが発生した。期待と異なる結果
+		- #judgment Zettelkastenを採用した理由: LLMが集約時に情報を落とすリスクを避けるため
 		- #friction ユーザーが計画の承認を求めていないのに計画を書き始めてしまった。方針の合意を先に取るべき
-		- #improvement PR作成の手順が毎回同じ。Skill化できそう
-		- #lesson Agent SDKのquery()はallowed_tools=[]でもツール呼び出しが発生することがある
-		- #decision Zettelkastenを採用した理由: LLMが集約時に情報を落とすリスクを避けるため
-		- #preference ユーザーは実装の詳細より先に概念レベルでの合意を求める傾向がある
+		- #satisfaction PR作成の手順をSkill化したら毎回の手間が大幅に減った
+		- #pattern PR作成の手順が毎回同じ。Skill化できそう
 ```
 
-**notices のタグ（Obsidian タグ形式）:**
-- `#friction` — ユーザーとの摩擦、期待のずれ
-- `#improvement` — 自動化・効率化の可能性
-- `#lesson` — 失敗や発見から学んだこと
-- `#decision` — 技術的・設計的な判断とその理由
-- `#preference` — ユーザーの暗黙的な好みや傾向
+**notices のタグ（Argyris の Double-Loop Learning に基づく観察軸）:**
+- `#gap` — 行動と結果のずれ（やったが期待した結果にならなかった）
+- `#judgment` — 何かを選んだ理由（技術的・設計的な判断とその根拠）
+- `#friction` — 摩擦、不満、期待とのずれ
+- `#satisfaction` — 満足、うまくいったこと
+- `#pattern` — 繰り返される行動習慣
 
 ### Obsidian Properties の活用
 
@@ -84,7 +84,7 @@ Claude Code を日常的に使う中で、セッションごとに得た経験�
 - タグパネルで `#rust` `#friction` 等をフィルタできる
 - グラフビューでノート間のリンクを可視化できる
 
-### Literature Notes（08_Slipbox/lit-*.md）
+### Literature Notes（03_Literature/）
 
 ユーザーが外部ソース（書籍、技術記事、公式ドキュメント等）から学んだことを自分の言葉で記録するノート。手動で作成する。
 
@@ -103,18 +103,17 @@ tags:
 外側のレイヤー（UI、DB）が内側のレイヤー（ビジネスロジック）に依存するのは許容されるが、逆は許容されない。
 
 ## 関連
-- [[workflow-spec-driven-development]]
+- [[spec-driven-development]]
 ```
 
 Literature Notes は Permanent Notes の生成元として consolidate.py が読み込む。Fleeting Notes と同様に Permanent Notes へ蒸留される。
 
-### Permanent Notes（08_Slipbox/）
+### Permanent Notes（04_Permanent/）
 
 Fleeting Notes と Literature Notes から長期的に価値のある知見を抽出し、アトミックノートとして生成する。
 
 ```markdown
 ---
-type: pattern
 created: 2026-04-14
 updated: 2026-04-15
 sources:
@@ -132,15 +131,14 @@ tags:
 CI で失敗する前にローカルで検出することで、PR のやり直しを防ぐ。
 
 ## 関連
-- [[preference-japanese-response]]
-- [[workflow-spec-driven-development]]
+- [[japanese-response]]
+- [[spec-driven-development]]
 ```
 
 **Properties 定義:**
 
 | Property | 型 | 値 | 説明 |
 |----------|------|-----|------|
-| `type` | text | `pattern` / `preference` / `lesson` / `decision` / `workflow` / `literature` / `structure` | ノートの分類。Dataview でフィルタに使用 |
 | `created` | date | `YYYY-MM-DD` | 作成日 |
 | `updated` | date | `YYYY-MM-DD` | 最終更新日 |
 | `sources` | list | wikilink のリスト | 元となった Fleeting/Literature Notes |
@@ -148,29 +146,18 @@ CI で失敗する前にローカルで検出することで、PR のやり直�
 | `tags` | tags | Obsidian タグのリスト | 検索・フィルタ用 |
 | `source` | text | 書名・URL等 | Literature Notes のみ。元の外部ソース |
 
-**type の値:**
-- `pattern` — 繰り返し出現する行動パターン
-- `preference` — ユーザーの好み、スタイル、ポリシー
-- `lesson` — 問題解決で学んだこと、避けるべきこと
-- `decision` — 技術的意思決定とその根拠
-- `workflow` — 効果的だった作業手順
-- `literature` — 外部ソースからの学び（手動作成）
-- `structure` — テーマ別索引（週次自動生成）
-
 **Zettelkasten の原則:**
 - 1ファイル = 1知見（アトミック）
 - 自分の言葉で書く（転記ではなく蒸留）
 - wikilink で既存ノートと関連づける
 - 同じ知見が複数セッションで確認されたら confidence を上げ、sources を追加する
 
-### Structure Notes（08_Slipbox/struct-*.md）
+### Structure Notes（05_Structure/）
 
 週次で自動生成される。Permanent Notes をテーマ別に整理し、エントリーポイントとして機能する。
 
 ```markdown
 ---
-id: struct-rust-quality
-type: structure
 created: 2026-04-14
 updated: 2026-04-21
 ---
@@ -179,19 +166,15 @@ updated: 2026-04-21
 
 このテーマに関連する知見の索引。
 
-## パターン
-- [[pattern-cargo-lint-after-change]] — 変更後のlint実行
-- [[pattern-sqlx-compile-check]] — SQLxのコンパイル時チェック
-
-## 教訓
-- [[lesson-sqlx-oom-google-sheets]] — OOM問題の回避
-
-## 判断
-- [[decision-error-handling-thiserror]] — thiserror採用の理由
+## 知見
+- [[cargo-lint-after-change]] — 変更後のlint実行
+- [[sqlx-compile-check]] — SQLxのコンパイル時チェック
+- [[sqlx-oom-google-sheets]] — OOM問題の回避
+- [[error-handling-thiserror]] — thiserror採用の理由
 
 ## 関連テーマ
-- [[struct-ci-cd]]
-- [[struct-testing-strategy]]
+- [[ci-cd]]
+- [[testing-strategy]]
 ```
 
 Structure Notes は generate.py がハーネス提案を作る際のナビゲーションとして機能する。全ノートを読む代わりに、関連する Structure Notes から辿ることで効率的に知識を参照できる。
@@ -238,7 +221,7 @@ Structure Notes は generate.py がハーネス提案を作る際のナビゲー
 
 ### セッション開始時の知識注入
 
-SessionStart hook で直近の Permanent Notes を additionalContext として注入する。これにより、過去のセッションで得た知見が次のセッションに引き継がれる。
+SessionStart hook で Daily Notes から直近の気づき（#gap, #judgment, #friction, #satisfaction, #pattern）を additionalContext として注入する。未適用のハーネス改善提案があれば通知する。
 
 ## ハーネスとは
 

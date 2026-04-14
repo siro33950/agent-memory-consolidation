@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.config import daily_dir, load_config, prompts_dir, slipbox_dir, state_dir, vault_root
+from src.config import daily_dir, literature_dir, load_config, permanent_dir, prompts_dir, state_dir, vault_root
 
 
 def get_state_file() -> Path:
@@ -43,7 +43,7 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def find_daily_files(process_all: bool, state: dict) -> list[Path]:
+def find_daily_files(process_all: bool, state: dict, max_files: int = 0) -> list[Path]:
     dd = daily_dir()
     if not dd.exists():
         return []
@@ -57,14 +57,20 @@ def find_daily_files(process_all: bool, state: dict) -> list[Path]:
         h = file_hash(f)
         if state["processed"].get(f.name) != h:
             unprocessed.append(f)
+
+    if max_files > 0 and len(unprocessed) > max_files:
+        remaining = len(unprocessed) - max_files
+        print(f"未処理ファイル {len(unprocessed)} 件中、今回は {max_files} 件を処理します（残り {remaining} 件は次回以降）")
+        unprocessed = unprocessed[:max_files]
+
     return unprocessed
 
 
 def find_literature_notes() -> list[Path]:
-    sd = slipbox_dir()
-    if not sd.exists():
+    ld = literature_dir()
+    if not ld.exists():
         return []
-    return sorted(sd.glob("lit-*.md"))
+    return sorted(ld.glob("*.md"))
 
 
 def build_context(daily_files: list[Path], lit_files: list[Path]) -> str:
@@ -84,8 +90,8 @@ def build_context(daily_files: list[Path], lit_files: list[Path]) -> str:
             parts.append(f.read_text())
             parts.append("")
 
-    existing = list(slipbox_dir().glob("*.md"))
-    existing_names = [f.name for f in existing if not f.name.startswith("lit-")]
+    existing = list(permanent_dir().glob("*.md"))
+    existing_names = [f.name for f in existing]
     if existing_names:
         parts.append("## 既存の Permanent Notes（参考）\n")
         parts.append("以下のノートが既に存在します。重複を避けてください:\n")
@@ -102,8 +108,12 @@ async def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="対象の表示のみ")
     args = parser.parse_args()
 
+    config = load_config()
+    consolidate_cfg = config["consolidate"]
+
     state = load_state()
-    daily_files = find_daily_files(args.all, state)
+    max_files = consolidate_cfg.get("max_files_per_run", 0)
+    daily_files = find_daily_files(args.all, state, max_files)
     lit_files = find_literature_notes()
 
     if not daily_files and not lit_files:
@@ -123,10 +133,9 @@ async def main() -> None:
     os.environ["CLAUDE_INVOKED_BY"] = "agent-memory-consolidation"
 
     context = build_context(daily_files, lit_files)
+    permanent_abs = str(permanent_dir())
+    context = f"## 出力先\n\nPermanent Notes の出力先ディレクトリ（絶対パス）: `{permanent_abs}`\nファイル作成時は必ずこの絶対パスを使用してください。\n\n{context}"
     consolidate_prompt = (prompts_dir() / "consolidate.md").read_text()
-
-    config = load_config()
-    consolidate_cfg = config["consolidate"]
 
     from claude_agent_sdk import ClaudeAgentOptions, query
 
@@ -136,7 +145,7 @@ async def main() -> None:
         permission_mode="acceptEdits",
         cwd=str(vault_root()),
         max_turns=consolidate_cfg["max_turns"],
-        max_budget_usd=consolidate_cfg["max_budget_usd"],
+        max_budget_usd=consolidate_cfg.get("max_budget_usd"),
         env={"CLAUDECODE": ""},
     )
 
