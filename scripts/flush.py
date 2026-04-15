@@ -4,6 +4,7 @@
 session_end.py / pre_compact.py からバックグラウンドで呼び出される。
 """
 
+import argparse
 import asyncio
 import os
 import sys
@@ -18,10 +19,13 @@ from src.config import daily_dir, prompts_dir, vault_root
 async def main() -> None:
     os.environ["CLAUDE_INVOKED_BY"] = "agent-memory-consolidation"
 
-    if len(sys.argv) < 2:
-        return
+    parser = argparse.ArgumentParser()
+    parser.add_argument("tmp_file")
+    parser.add_argument("--path", default="")
+    parser.add_argument("--repo", default="")
+    args = parser.parse_args()
 
-    tmp_path = Path(sys.argv[1])
+    tmp_path = Path(args.tmp_file)
     if not tmp_path.exists():
         return
 
@@ -38,10 +42,20 @@ async def main() -> None:
     daily_file = daily_dir() / f"{now.strftime('%Y-%m-%d')}.md"
     time_str = now.strftime("%H:%M")
 
+    metadata_lines = []
+    if args.path:
+        metadata_lines.append(f"path: {args.path}")
+    if args.repo:
+        metadata_lines.append(f"repo: {args.repo}")
+    metadata_section = ""
+    if metadata_lines:
+        metadata_section = f"## プロジェクト情報\n\n" + "\n".join(metadata_lines) + "\n\n"
+
     prompt = (
         f"## 書き込み先\n\n"
         f"Daily Note の絶対パス: `{daily_file}`\n"
         f"現在時刻: {time_str}\n\n"
+        f"{metadata_section}"
         f"## セッション記録\n\n{context}"
     )
 

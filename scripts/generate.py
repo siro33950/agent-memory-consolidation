@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import load_config, permanent_dir, prompts_dir, structure_dir, state_dir, vault_root
+from src.schedule import check_interval
 
 CLAUDE_MD_PATH = Path.home() / ".claude" / "CLAUDE.md"
 SETTINGS_PATH = Path.home() / ".claude" / "settings.json"
@@ -144,6 +145,12 @@ async def filter_themes(struct_notes: list[Path], config: dict) -> list[str]:
 
 
 async def main() -> None:
+    config = load_config()
+    interval = config.get("generate", {}).get("interval_days", 30)
+    if not check_interval(get_state_file(), interval):
+        print(f"前回実行から{interval}日未経過です。スキップします。")
+        return
+
     sd = structure_dir()
     pd = permanent_dir()
     if not pd.exists():
@@ -163,7 +170,6 @@ async def main() -> None:
     os.environ["CLAUDE_INVOKED_BY"] = "agent-memory-consolidation"
 
     generate_prompt = (prompts_dir() / "generate.md").read_text()
-    config = load_config()
 
     # --- 2段階フィルタリング ---
     harness_relevant_notes: list[str] = []
@@ -288,5 +294,9 @@ def _build_full_context(struct_notes: list[Path], permanent: list[Path]) -> str:
     return "\n".join(context_parts)
 
 
-if __name__ == "__main__":
+def entry():
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    entry()

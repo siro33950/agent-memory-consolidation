@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import load_config, permanent_dir, prompts_dir, structure_dir, state_dir, vault_root
+from src.schedule import check_dependency, check_interval
 
 CLAUDE_MD_PATH = Path.home() / ".claude" / "CLAUDE.md"
 
@@ -94,10 +95,20 @@ def extract_passed_rules(validate_output: str, draft_output: str) -> list[str]:
 
 
 async def main() -> None:
-    pd = permanent_dir()
-    sd = structure_dir()
     config = load_config()
     norms_cfg = config["generate_norms"]
+    interval = norms_cfg.get("interval_days", 30)
+
+    if not check_interval(get_state_file(), interval):
+        print(f"前回実行から{interval}日未経過です。スキップします。")
+        return
+
+    if not check_dependency(state_dir() / "distill-state.json"):
+        print("distill が未実行です。スキップします。")
+        return
+
+    pd = permanent_dir()
+    sd = structure_dir()
 
     if not pd.exists():
         print("04_Permanent/ が存在しません。")
@@ -277,5 +288,9 @@ async def main() -> None:
     print("\n完了。状態を更新しました。")
 
 
-if __name__ == "__main__":
+def entry():
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    entry()

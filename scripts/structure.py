@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import load_config, permanent_dir, prompts_dir, structure_dir, state_dir, vault_root
+from src.schedule import check_interval
 
 
 def get_state_file() -> Path:
@@ -36,6 +37,12 @@ def save_state(state: dict) -> None:
 
 
 async def main() -> None:
+    config = load_config()
+    interval = config.get("structure", {}).get("interval_days", 7)
+    if not check_interval(get_state_file(), interval):
+        print(f"前回実行から{interval}日未経過です。スキップします。")
+        return
+
     pd = permanent_dir()
     if not pd.exists():
         print("04_Permanent/ が存在しません。")
@@ -59,7 +66,6 @@ async def main() -> None:
     os.environ["CLAUDE_INVOKED_BY"] = "agent-memory-consolidation"
 
     structure_prompt = (prompts_dir() / "structure.md").read_text()
-    config = load_config()
 
     context_parts = [
         f"## 作業ディレクトリ\n\nStructure Notes の出力先: `{sd}`\nPermanent Notes の場所: `{pd}`\n"
@@ -110,5 +116,9 @@ async def main() -> None:
     print("\n完了。状態を更新しました。")
 
 
-if __name__ == "__main__":
+def entry():
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    entry()

@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import daily_dir, literature_dir, load_config, permanent_dir, prompts_dir, state_dir, vault_root
+from src.schedule import check_daily
 
 
 def get_state_file() -> Path:
@@ -111,6 +112,10 @@ async def main() -> None:
     config = load_config()
     consolidate_cfg = config["consolidate"]
 
+    if not args.all and not args.dry_run and not check_daily(get_state_file()):
+        print("今日は既に実行済みです。スキップします。")
+        return
+
     state = load_state()
     max_files = consolidate_cfg.get("max_files_per_run", 0)
     daily_files = find_daily_files(args.all, state, max_files)
@@ -169,5 +174,9 @@ async def main() -> None:
     print("\n完了。状態を更新しました。")
 
 
-if __name__ == "__main__":
+def entry():
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    entry()
