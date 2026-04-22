@@ -13,3 +13,6 @@ amc-structure = "scripts.structure:entry"
 amc-distill = "scripts.distill:entry"
 amc-generate-norms = "scripts.generate_norms:entry"
 amc-generate = "scripts.generate:entry"
+
+[tool.setuptools.packages.find]
+where = [".", "src"]
